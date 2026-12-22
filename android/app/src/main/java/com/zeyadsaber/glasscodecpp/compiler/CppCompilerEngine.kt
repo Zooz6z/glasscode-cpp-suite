@@ -1,5 +1,8 @@
 package com.zeyadsaber.glasscodecpp.compiler
 
+import android.content.Context
+import com.zeyadsaber.glasscodecpp.data.ExecutionMode
+import com.zeyadsaber.glasscodecpp.data.GlassSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -28,42 +31,103 @@ object CppCompilerEngine {
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
     suspend fun compileAndRun(
+        context: Context,
         files: Map<String, String>,
         activeFile: String,
         stdinText: String,
-        cppStd: String = "c++23",
-        optLevel: String = "-O2",
-        extraFlags: List<String> = listOf("-Wall", "-Wextra")
+        settings: GlassSettings
     ): CompileResult = withContext(Dispatchers.IO) {
-        val entryName = if (activeFile.endsWith(".cpp") || activeFile.endsWith(".cc")) {
+        val entryName = if (activeFile.endsWith(".cpp") || activeFile.endsWith(".cc") || activeFile.endsWith(".c")) {
             activeFile
         } else {
             files.keys.firstOrNull { it == "main.cpp" }
-                ?: files.keys.firstOrNull { it.endsWith(".cpp") }
+                ?: files.keys.firstOrNull { it.endsWith(".cpp") || it.endsWith(".c") }
                 ?: activeFile
         }
         val entryCode = files[entryName].orEmpty()
         val headers = files.filterKeys { it != entryName }
 
         // Split every flag cleanly into individual tokens so g++ never receives "-Wall -Wextra" as 1 option
-        val cleanFlags = (listOf("-std=$cppStd", optLevel) + extraFlags)
+        val extraList = settings.extraFlags.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val cleanFlags = (listOf("-std=${settings.cppStandard}", settings.optLevel, "-I.", "-Iinclude") + extraList)
             .flatMap { it.trim().split(Regex("\\s+")) }
             .filter { it.isNotBlank() }
 
-        try {
-            runWandbox(entryCode, headers, stdinText, cleanFlags)
-        } catch (primaryErr: Exception) {
-            try {
-                runGodbolt(entryCode, headers, stdinText, cleanFlags)
-            } catch (secondaryErr: Exception) {
-                CompileResult(
-                    engineName = "Offline / Network Error",
-                    exitCode = -1,
-                    stdout = "",
-                    stderr = "Wandbox: ${primaryErr.message}\nGodbolt: ${secondaryErr.message}\nUse Termux Offline mode for compilation without internet.",
-                    compilerDiagnostics = "",
-                    elapsedMs = 0
+        // Direct custom local compiler path takes priority if configured
+        if (settings.customCompilerPath.isNotBlank()) {
+            val local = TermuxBridge.tryDirectLocalCompile(
+                context = context,
+                compilerPath = settings.customCompilerPath,
+                files = files,
+                activeFile = entryName,
+                stdinText = stdinText,
+                cppStd = settings.cppStandard,
+                optLevel = settings.optLevel,
+                extraFlags = settings.extraFlags,
+                timeoutSec = settings.executionTimeoutSec
+            )
+            if (local.isSuccess) return@withContext local.getOrThrow()
+        }
+
+        when (settings.executionMode) {
+            ExecutionMode.OFFLINE_BUILTIN -> {
+                OfflineCppEngine.evaluateSubset(entryCode, stdinText)
+            }
+            ExecutionMode.OFFLINE_TERMUX -> {
+                val res = TermuxBridge.runOfflineCapture(
+                    context = context,
+                    files = files,
+                    activeFile = entryName,
+                    stdinText = stdinText,
+                    cppStd = settings.cppStandard,
+                    optLevel = settings.optLevel,
+                    extraFlags = settings.extraFlags,
+                    timeoutSec = settings.executionTimeoutSec
                 )
+                res.getOrElse { err ->
+                    CompileResult(
+                        engineName = "Termux Offline Error",
+                        exitCode = -1,
+                        stdout = "",
+                        stderr = err.message ?: "Termux offline compilation failed",
+                        compilerDiagnostics = "Tip: Run once in Termux:\npkg install clang\necho 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings",
+                        elapsedMs = 0
+                    )
+                }
+            }
+            ExecutionMode.CLOUD_WANDBOX -> {
+                runCatching { runWandbox(entryCode, headers, stdinText, cleanFlags) }.getOrElse { err ->
+                    CompileResult("Wandbox Error", -1, "", err.message.orEmpty(), "", 0)
+                }
+            }
+            ExecutionMode.CLOUD_GODBOLT -> {
+                runCatching { runGodbolt(entryCode, headers, stdinText, cleanFlags) }.getOrElse { err ->
+                    CompileResult("Godbolt Error", -1, "", err.message.orEmpty(), "", 0)
+                }
+            }
+            ExecutionMode.AUTO -> {
+                // 1. Try Termux Offline Background Capture first if installed & enabled
+                if (settings.termuxBackgroundCapture && TermuxBridge.isTermuxInstalled(context)) {
+                    val offline = TermuxBridge.runOfflineCapture(
+                        context = context,
+                        files = files,
+                        activeFile = entryName,
+                        stdinText = stdinText,
+                        cppStd = settings.cppStandard,
+                        optLevel = settings.optLevel,
+                        extraFlags = settings.extraFlags,
+                        timeoutSec = settings.executionTimeoutSec
+                    )
+                    if (offline.isSuccess) return@withContext offline.getOrThrow()
+                }
+                // 2. Try Wandbox GCC HEAD
+                runCatching { runWandbox(entryCode, headers, stdinText, cleanFlags) }.getOrElse {
+                    // 3. Try Godbolt GCC 14.2
+                    runCatching { runGodbolt(entryCode, headers, stdinText, cleanFlags) }.getOrElse {
+                        // 4. Seamless 100% Offline Built-in Evaluator fallback
+                        OfflineCppEngine.evaluateSubset(entryCode, stdinText)
+                    }
+                }
             }
         }
     }
