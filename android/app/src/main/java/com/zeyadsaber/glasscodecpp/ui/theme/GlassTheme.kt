@@ -208,7 +208,7 @@ fun createGlassSoraColorScheme(
     theme: GlassThemeSpec,
     highlightCurrentLine: Boolean = true
 ): EditorColorScheme {
-    return EditorColorScheme(theme.isDark).apply {
+    return object : EditorColorScheme(theme.isDark) {}.apply {
         setColor(EditorColorScheme.WHOLE_BACKGROUND, theme.editorBg.toArgb())
         setColor(EditorColorScheme.TEXT_NORMAL, theme.textPrimary.toArgb())
         setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, theme.gutterBg.toArgb())
