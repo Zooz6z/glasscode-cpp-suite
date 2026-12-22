@@ -1,0 +1,63 @@
+/* GlassCode C++ Studio — Optical Liquid Glass Workbench Engine
+ * Modeled on 21st.dev & ui-layouts.com/components/liquid-glass optical glass principles:
+ *   - Pure frosted obsidian/porcelain depth (zero generic Tailwind purple/indigo, zero neon)
+ *   - Specular 1px rim highlights + crisp high-contrast editor legibility
+ *   - Hardware-accelerated spring transitions
+ */
+:root {
+  --glass-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.13);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.65);
+}
+
+.monaco-workbench.vs {
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(15, 23, 42, 0.11);
+  --glass-shadow: 0 18px 40px -14px rgba(15, 23, 42, 0.18);
+}
+
+/* Activity Bar, Sidebar, Titlebar, Statusbar, Bottom Panel */
+.monaco-workbench .part.activitybar,
+.monaco-workbench .part.sidebar,
+.monaco-workbench .part.titlebar,
+.monaco-workbench .part.statusbar,
+.monaco-workbench .part.panel {
+  backdrop-filter: blur(26px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(170%) !important;
+  box-shadow: var(--glass-rim) !important;
+  transition: background-color 200ms var(--glass-spring) !important;
+}
+
+/* Floating Command Palette & Quick Open (Apple-style Optical Glass Sheet) */
+.monaco-workbench .quick-input-widget {
+  border-radius: 14px !important;
+  backdrop-filter: blur(34px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(34px) saturate(190%) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+  overflow: hidden !important;
+}
+
+/* Floating Hover & Autocomplete Popups */
+.monaco-editor .suggest-widget,
+.monaco-editor .monaco-hover {
+  border-radius: 10px !important;
+  backdrop-filter: blur(24px) saturate(175%) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}
+
+/* Tabs & Activity Bar Active Indicator */
+.monaco-workbench .part.editor > .content .editor-group-container > .title .tabs-container > .tab {
+  border-radius: 8px 8px 0 0 !important;
+  margin-right: 2px !important;
+  transition: background-color 150ms var(--glass-spring), color 150ms var(--glass-spring) !important;
+}
+
+.monaco-workbench .notifications-toasts .notification-toast {
+  border-radius: 12px !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  border: 1px solid var(--glass-border) !important;
+  box-shadow: var(--glass-rim), var(--glass-shadow) !important;
+}

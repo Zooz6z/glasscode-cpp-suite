@@ -1,0 +1,137 @@
+{
+  "name": "glasscode-cpp-studio",
+  "displayName": "GlassCode C++ Pro Engine & Liquid Glass Themes",
+  "description": "Zero-config C++23 single-file runner, large CMake+Ninja project builder, CP Test Judge, clangd auto-setup, and Optical Liquid Glass themes.",
+  "version": "2.0.0",
+  "publisher": "ZeyadSaberDev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZeyadSaberDev"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Themes",
+    "Debuggers"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "themes": [
+      {
+        "label": "GlassCode Obsidian (Liquid Glass Dark)",
+        "uiTheme": "vs-dark",
+        "path": "./themes/glasscode-obsidian.json"
+      },
+      {
+        "label": "GlassCode Porcelain (Liquid Glass Light)",
+        "uiTheme": "vs",
+        "path": "./themes/glasscode-porcelain.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "glasscode.runCpp",
+        "title": "GlassCode: Compile & Run Active C++ File",
+        "icon": "$(play)"
+      },
+      {
+        "command": "glasscode.runWithInput",
+        "title": "GlassCode: Run C++ with input.txt (CP Mode)",
+        "icon": "$(beaker)"
+      },
+      {
+        "command": "glasscode.buildCmake",
+        "title": "GlassCode: Build & Run Large CMake Project (Ninja)",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "glasscode.newCmakeProject",
+        "title": "GlassCode: Scaffold Large C++23 CMake + clangd + LLDB Project"
+      },
+      {
+        "command": "glasscode.newEcpcFile",
+        "title": "GlassCode: New ECPC / Codeforces C++23 Template"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "when": "editorLangId == cpp || editorLangId == c",
+          "command": "glasscode.runCpp",
+          "group": "navigation@1"
+        },
+        {
+          "when": "editorLangId == cpp || editorLangId == c",
+          "command": "glasscode.runWithInput",
+          "group": "navigation@2"
+        },
+        {
+          "when": "editorLangId == cpp || editorLangId == c",
+          "command": "glasscode.buildCmake",
+          "group": "navigation@3"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "glasscode.runCpp",
+        "key": "f6",
+        "when": "editorLangId == cpp || editorLangId == c"
+      },
+      {
+        "command": "glasscode.runWithInput",
+        "key": "shift+f6",
+        "when": "editorLangId == cpp || editorLangId == c"
+      },
+      {
+        "command": "glasscode.buildCmake",
+        "key": "ctrl+shift+b",
+        "when": "editorLangId == cpp || editorLangId == c"
+      }
+    ],
+    "configuration": {
+      "title": "GlassCode C++ Pro",
+      "properties": {
+        "glasscode.cpp.compiler": {
+          "type": "string",
+          "default": "g++",
+          "description": "C++ compiler binary (g++ or clang++)."
+        },
+        "glasscode.cpp.standard": {
+          "type": "string",
+          "default": "c++23",
+          "enum": [
+            "c++17",
+            "c++20",
+            "c++23"
+          ]
+        },
+        "glasscode.cpp.optimization": {
+          "type": "string",
+          "default": "-O2",
+          "enum": [
+            "-O0",
+            "-O2",
+            "-O3"
+          ]
+        },
+        "glasscode.cpp.extraFlags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "-Wall",
+            "-Wextra",
+            "-Wshadow"
+          ]
+        }
+      }
+    }
+  }
+}

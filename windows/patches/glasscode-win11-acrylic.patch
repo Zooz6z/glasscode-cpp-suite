@@ -1,0 +1,5 @@
+# GlassCode C++ — Electron BrowserWindow Windows 11 Acrylic / Windows 10 Safe Fallback
+# Apply against vscode/src/vs/platform/windows/electron-main/windowImpl.ts during full source builds:
+#   - On Windows 11 (os.release() build >= 22000): set backgroundMaterial: 'acrylic'
+#   - On Windows 10 (build < 22000): keep standard opaque GPU surface + CSS Liquid Glass chrome
+#     to avoid Electron's black-window bug on Win10 (electron/electron#48031).

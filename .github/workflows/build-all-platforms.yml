@@ -1,0 +1,225 @@
+name: Build GlassCode C++ Suite (Windows EXE/ZIP + Android APK)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_winlibs:
+        description: "Bundle Offline WinLibs GCC + CMake + Ninja + GDB in Windows Build"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+
+jobs:
+  build-windows:
+    name: Windows x64 (VSCodium Pro EXE + Portable ZIP)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+    outputs:
+      validate: ${{ steps.validate.outcome }}
+      build_ide: ${{ steps.build_ide.outcome }}
+      build_exe: ${{ steps.build_exe.outcome }}
+      build_zip: ${{ steps.build_zip.outcome }}
+    steps:
+      - name: Checkout Monorepo
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Prepare Logs & Release Folders
+        run: New-Item -ItemType Directory -Force -Path ci_logs, release | Out-Null
+
+      - name: 1. Validate Windows Patcher, Extension & Themes
+        id: validate
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          node --check scripts/patch-vscodium-core.mjs 2>&1 | Tee-Object -FilePath ci_logs/win-01-validate.log
+          $ec1 = $LASTEXITCODE
+          node --check extension/extension.js 2>&1 | Tee-Object -FilePath ci_logs/win-01-validate.log -Append
+          $ec2 = $LASTEXITCODE
+          $ec3 = 0
+          foreach ($f in @("extension/package.json","config/settings.json","extension/themes/glasscode-obsidian.json","extension/themes/glasscode-porcelain.json")) {
+            try { Get-Content $f -Raw | ConvertFrom-Json | Out-Null } catch {
+              "JSON ERROR in $f : $_" | Tee-Object -FilePath ci_logs/win-01-validate.log -Append
+              $ec3 = 1
+            }
+          }
+          if ($ec1 -ne 0 -or $ec2 -ne 0 -or $ec3 -ne 0) { exit 1 }
+
+      - name: 2. Build & Deep-Patch VSCodium Core + WinLibs
+        id: build_ide
+        continue-on-error: true
+        run: |
+          $argsList = @()
+          if ("${{ inputs.bundle_winlibs }}" -ne "false") { $argsList += "-IncludeToolchain" }
+          & .\scripts\build-windows.ps1 @argsList 2>&1 | Tee-Object -FilePath ci_logs/win-02-build-ide.log
+          exit $LASTEXITCODE
+
+      - name: 3. Compile Windows Installer (.exe via Inno Setup 6)
+        id: build_exe
+        continue-on-error: true
+        run: |
+          $iscc = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y 2>&1 | Tee-Object -FilePath ci_logs/win-03-inno.log
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc installer\glasscode-setup.iss 2>&1 | Tee-Object -FilePath ci_logs/win-03-inno.log -Append
+          exit $LASTEXITCODE
+
+      - name: 4. Package Portable Windows ZIP
+        id: build_zip
+        continue-on-error: true
+        run: |
+          if (-not (Test-Path "dist\GlassCode-CPP")) {
+            "ERROR: dist\GlassCode-CPP not found" | Tee-Object -FilePath ci_logs/win-04-zip.log
+            exit 1
+          }
+          Compress-Archive -Path "dist\GlassCode-CPP\*" -DestinationPath "release\GlassCode-CPP-Portable-x64.zip" -Force 2>&1 | Tee-Object -FilePath ci_logs/win-04-zip.log
+          exit $LASTEXITCODE
+
+      - name: Upload Windows CI Logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: logs-windows
+          path: windows/ci_logs/
+          if-no-files-found: ignore
+
+      - name: Upload Windows EXE & Portable ZIP
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: GlassCode-CPP-Windows-x64
+          path: windows/release/
+          if-no-files-found: warn
+
+  build-android:
+    name: Android APK (AGP 8.12 + Gradle 8.13 + Compose 2026.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    outputs:
+      lint_check: ${{ steps.lint_check.outcome }}
+      assemble_debug: ${{ steps.build_apk.outcome }}
+    steps:
+      - name: Checkout Monorepo
+        uses: actions/checkout@v6
+
+      - name: Setup JDK 17 (Temurin)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle 8.13
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "8.13"
+
+      - name: Prepare Android CI Logs
+        run: mkdir -p ci_logs
+
+      - name: 1. Kotlin Compile & Check (Continue-to-End)
+        id: lint_check
+        continue-on-error: true
+        run: |
+          gradle compileDebugKotlin --continue --stacktrace --no-daemon 2>&1 | tee ci_logs/android-01-kotlin.log
+          exit ${PIPESTATUS[0]}
+
+      - name: 2. Build Android Debug APK (Continue-to-End)
+        id: build_apk
+        continue-on-error: true
+        run: |
+          gradle assembleDebug --continue --stacktrace --no-daemon 2>&1 | tee ci_logs/android-02-gradle.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Upload Android CI Logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: logs-android
+          path: android/ci_logs/
+          if-no-files-found: ignore
+
+      - name: Upload Android APK
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: GlassCode-CPP-Android-APK
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+
+  consolidated-summary:
+    name: Consolidated CI Build Guard Summary
+    runs-on: ubuntu-latest
+    needs: [build-windows, build-android]
+    if: always()
+    steps:
+      - name: Download All Platform Logs
+        uses: actions/download-artifact@v7
+        with:
+          pattern: logs-*
+          path: all_logs
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: Print All Errors in One Consolidated Summary
+        run: |
+          {
+            echo "## GlassCode C++ Suite — Consolidated Build & Error Summary"
+            echo ""
+            echo "| Platform | Step | Outcome |"
+            echo "|---|---|---|"
+            echo "| Windows | 1. Validate JS/JSON | ${{ needs.build-windows.outputs.validate }} |"
+            echo "| Windows | 2. Build & Deep-Patch VSCodium | ${{ needs.build-windows.outputs.build_ide }} |"
+            echo "| Windows | 3. Inno Setup EXE | ${{ needs.build-windows.outputs.build_exe }} |"
+            echo "| Windows | 4. Portable ZIP | ${{ needs.build-windows.outputs.build_zip }} |"
+            echo "| Android | 1. Kotlin Compile | ${{ needs.build-android.outputs.lint_check }} |"
+            echo "| Android | 2. Gradle assembleDebug APK | ${{ needs.build-android.outputs.assemble_debug }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          FAILED=0
+          for status in \
+            "${{ needs.build-windows.outputs.validate }}" \
+            "${{ needs.build-windows.outputs.build_ide }}" \
+            "${{ needs.build-windows.outputs.build_exe }}" \
+            "${{ needs.build-windows.outputs.build_zip }}" \
+            "${{ needs.build-android.outputs.lint_check }}" \
+            "${{ needs.build-android.outputs.assemble_debug }}"; do
+            if [ "$status" != "success" ]; then
+              FAILED=1
+            fi
+          done
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "### All Extracted Errors (Batch Report)" >> "$GITHUB_STEP_SUMMARY"
+            for f in all_logs/*.log; do
+              [ -e "$f" ] || continue
+              MATCHES=$(grep -iE "e:|error:|exception|failed|unresolved|throw|cannot find" "$f" | head -n 40 || true)
+              if [ -n "$MATCHES" ]; then
+                echo "#### $(basename "$f")" >> "$GITHUB_STEP_SUMMARY"
+                echo '```' >> "$GITHUB_STEP_SUMMARY"
+                echo "$MATCHES" >> "$GITHUB_STEP_SUMMARY"
+                echo '```' >> "$GITHUB_STEP_SUMMARY"
+              fi
+            done
+            cat "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          cat "$GITHUB_STEP_SUMMARY"

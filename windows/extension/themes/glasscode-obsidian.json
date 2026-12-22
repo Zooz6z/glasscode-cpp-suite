@@ -1,0 +1,102 @@
+{
+  "name": "GlassCode Obsidian (Liquid Glass Dark)",
+  "type": "dark",
+  "colors": {
+    "editor.background": "#0d1116",
+    "editor.foreground": "#f1f5f9",
+    "editor.lineHighlightBackground": "#161d26",
+    "editor.selectionBackground": "#0284c744",
+    "editorCursor.foreground": "#38bdf8",
+    "editorLineNumber.foreground": "#475569",
+    "editorLineNumber.activeForeground": "#e2e8f0",
+    "sideBar.background": "#10151ce6",
+    "sideBar.foreground": "#cbd5e1",
+    "sideBar.border": "#ffffff17",
+    "activityBar.background": "#0b0f14e6",
+    "activityBar.foreground": "#38bdf8",
+    "activityBar.inactiveForeground": "#64748b",
+    "activityBar.border": "#ffffff17",
+    "titleBar.activeBackground": "#0b0f14eb",
+    "titleBar.activeForeground": "#f1f5f9",
+    "titleBar.border": "#ffffff17",
+    "statusBar.background": "#0b0f14eb",
+    "statusBar.foreground": "#94a3b8",
+    "statusBar.border": "#ffffff17",
+    "tab.activeBackground": "#0d1116",
+    "tab.activeForeground": "#f1f5f9",
+    "tab.activeBorderTop": "#38bdf8",
+    "tab.inactiveBackground": "#10151ccc",
+    "tab.inactiveForeground": "#94a3b8",
+    "panel.background": "#0f141be6",
+    "panel.border": "#ffffff17",
+    "terminal.background": "#0d1116",
+    "terminal.foreground": "#e2e8f0",
+    "focusBorder": "#38bdf866"
+  },
+  "tokenColors": [
+    {
+      "scope": [
+        "comment",
+        "punctuation.definition.comment"
+      ],
+      "settings": {
+        "foreground": "#64748b",
+        "fontStyle": "italic"
+      }
+    },
+    {
+      "scope": [
+        "keyword",
+        "storage.type",
+        "storage.modifier"
+      ],
+      "settings": {
+        "foreground": "#38bdf8",
+        "fontStyle": "bold"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.type",
+        "support.type"
+      ],
+      "settings": {
+        "foreground": "#7dd3fc"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.function",
+        "support.function"
+      ],
+      "settings": {
+        "foreground": "#e2e8f0"
+      }
+    },
+    {
+      "scope": [
+        "string"
+      ],
+      "settings": {
+        "foreground": "#4ade80"
+      }
+    },
+    {
+      "scope": [
+        "constant.numeric"
+      ],
+      "settings": {
+        "foreground": "#fbbf24"
+      }
+    },
+    {
+      "scope": [
+        "meta.preprocessor",
+        "keyword.control.directive"
+      ],
+      "settings": {
+        "foreground": "#94a3b8"
+      }
+    }
+  ]
+}
