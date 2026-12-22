@@ -15,7 +15,7 @@ if (!fs.existsSync(productJsonPath)) {
   process.exit(1);
 }
 
-// 1. Deep-rebrand product.json (MIT VSCodium -> GlassCode C++ Studio, Open VSX intact, zero telemetry)
+// 1. Deep-rebrand product.json
 const product = JSON.parse(fs.readFileSync(productJsonPath, 'utf8'));
 product.nameShort = 'GlassCode C++';
 product.nameLong = 'GlassCode C++ Studio';
@@ -36,53 +36,49 @@ product.extensionsGallery = {
   recommendationsUrl: ''
 };
 
-// 2. Locate workbench.html and inject Optical Liquid Glass CSS directly into VS Code's core DOM
-const workbenchCandidates = [
-  'out/vs/code/electron-sandbox/workbench/workbench.html',
-  'out/vs/code/electron-browser/workbench/workbench.html',
-  'out/vs/workbench/workbench.desktop.main.html'
-];
+// 2. Replace internal win32 icons inside resources/app/resources/win32/
+const win32ResDir = path.join(appRoot, 'resources', 'win32');
+const icoSrc = path.resolve(process.cwd(), 'assets', 'glasscode.ico');
+const pngSrc = path.resolve(process.cwd(), 'assets', 'glasscode.png');
+if (fs.existsSync(win32ResDir)) {
+  if (fs.existsSync(icoSrc)) {
+    fs.copyFileSync(icoSrc, path.join(win32ResDir, 'code.ico'));
+  }
+  if (fs.existsSync(pngSrc)) {
+    for (const targetPng of ['code_70x70.png', 'code_150x150.png']) {
+      fs.copyFileSync(pngSrc, path.join(win32ResDir, targetPng));
+    }
+  }
+  console.log('[OK] Replaced internal Windows icon resources.');
+}
 
+// 3. CSP-Proof Optical Liquid Glass injection directly into workbench.desktop.main.css
 const cssSourcePath = path.resolve(process.cwd(), 'styles', 'liquid-glass-workbench.css');
 const cssContent = fs.existsSync(cssSourcePath)
   ? fs.readFileSync(cssSourcePath, 'utf8')
-  : '/* GlassCode Liquid Glass fallback */';
+  : '/* GlassCode Liquid Glass */';
 
-const cssTargetRel = 'out/vs/code/electron-sandbox/workbench/glasscode-liquid-glass.css';
-const cssTargetAbs = path.join(appRoot, cssTargetRel);
-fs.mkdirSync(path.dirname(cssTargetAbs), { recursive: true });
-fs.writeFileSync(cssTargetAbs, cssContent, 'utf8');
+const mainCssRel = 'out/vs/workbench/workbench.desktop.main.css';
+const mainCssAbs = path.join(appRoot, mainCssRel);
+const marker = '/* GLASSCODE-LIQUID-GLASS-INJECTED */';
 
-let patchedWorkbenchRel = null;
-for (const rel of workbenchCandidates) {
-  const full = path.join(appRoot, rel);
-  if (fs.existsSync(full)) {
-    let html = fs.readFileSync(full, 'utf8');
-    const marker = '<!-- GLASSCODE-LIQUID-GLASS -->';
-    if (!html.includes(marker)) {
-      const linkTag = `${marker}\n\t\t<link rel="stylesheet" href="./glasscode-liquid-glass.css" />`;
-      if (html.includes('</head>')) {
-        html = html.replace('</head>', `\t${linkTag}\n\t</head>`);
-      } else {
-        html += `\n${linkTag}\n`;
-      }
-      fs.writeFileSync(full, html, 'utf8');
+if (fs.existsSync(mainCssAbs)) {
+  let existingCss = fs.readFileSync(mainCssAbs, 'utf8');
+  if (!existingCss.includes(marker)) {
+    existingCss += `\n\n${marker}\n${cssContent}\n`;
+    fs.writeFileSync(mainCssAbs, existingCss, 'utf8');
+  }
+  // Recompute exact SHA-256 base64 checksum in product.json
+  if (product.checksums && typeof product.checksums === 'object') {
+    const shortKey = mainCssRel.replace(/^out\//, '');
+    const buf = fs.readFileSync(mainCssAbs);
+    const hash = crypto.createHash('sha256').update(buf).digest('base64').replace(/=+$/, '');
+    if (shortKey in product.checksums) {
+      product.checksums[shortKey] = hash;
+      console.log('[OK] Updated product.json SHA-256 checksum for:', shortKey);
     }
-    patchedWorkbenchRel = rel;
-    console.log('[OK] Injected Optical Liquid Glass stylesheet into:', rel);
-    break;
   }
-}
-
-// 3. Recompute SHA-256 base64 checksums in product.json so VS Code shows ZERO "corrupt installation" warnings
-if (product.checksums && typeof product.checksums === 'object' && patchedWorkbenchRel) {
-  const shortKey = patchedWorkbenchRel.replace(/^out\//, '');
-  const buf = fs.readFileSync(path.join(appRoot, patchedWorkbenchRel));
-  const hash = crypto.createHash('sha256').update(buf).digest('base64').replace(/=+$/, '');
-  if (shortKey in product.checksums) {
-    product.checksums[shortKey] = hash;
-    console.log('[OK] Updated product.json checksum for:', shortKey);
-  }
+  console.log('[OK] Injected CSP-proof Optical Liquid Glass CSS into:', mainCssRel);
 }
 
 fs.writeFileSync(productJsonPath, JSON.stringify(product, null, 2), 'utf8');

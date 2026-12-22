@@ -1,9 +1,10 @@
 {
   "name": "glasscode-cpp-studio",
-  "displayName": "GlassCode C++ Pro Engine & Liquid Glass Themes",
-  "description": "Zero-config C++23 single-file runner, large CMake+Ninja project builder, CP Test Judge, clangd auto-setup, and Optical Liquid Glass themes.",
-  "version": "2.0.0",
+  "displayName": "GlassCode C++ Studio Control Center & Liquid Glass",
+  "description": "Custom GlassCode C++ Studio Activity Bar Control Center, Welcome Dashboard, C++23 runner, CP Judge, CMake+Ninja builder, and Optical Liquid Glass themes.",
+  "version": "2.1.0",
   "publisher": "ZeyadSaberDev",
+  "icon": "media/glasscode.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/ZeyadSaberDev"
@@ -21,6 +22,24 @@
   ],
   "main": "./extension.js",
   "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "glasscode-studio-container",
+          "title": "GlassCode C++ Studio",
+          "icon": "media/glasscode-activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "glasscode-studio-container": [
+        {
+          "type": "webview",
+          "id": "glasscode.controlCenter",
+          "name": "C++ Control Center"
+        }
+      ]
+    },
     "themes": [
       {
         "label": "GlassCode Obsidian (Liquid Glass Dark)",
@@ -35,27 +54,36 @@
     ],
     "commands": [
       {
+        "command": "glasscode.openDashboard",
+        "title": "GlassCode: Open Studio Dashboard",
+        "icon": "$(home)"
+      },
+      {
         "command": "glasscode.runCpp",
         "title": "GlassCode: Compile & Run Active C++ File",
         "icon": "$(play)"
       },
       {
         "command": "glasscode.runWithInput",
-        "title": "GlassCode: Run C++ with input.txt (CP Mode)",
+        "title": "GlassCode: Run C++ with input.txt (CP Judge)",
         "icon": "$(beaker)"
       },
       {
         "command": "glasscode.buildCmake",
-        "title": "GlassCode: Build & Run Large CMake Project (Ninja)",
+        "title": "GlassCode: Build Large CMake Project (Ninja)",
         "icon": "$(tools)"
       },
       {
         "command": "glasscode.newCmakeProject",
-        "title": "GlassCode: Scaffold Large C++23 CMake + clangd + LLDB Project"
+        "title": "GlassCode: Create Large C++23 CMake + clangd + LLDB Project"
       },
       {
         "command": "glasscode.newEcpcFile",
-        "title": "GlassCode: New ECPC / Codeforces C++23 Template"
+        "title": "GlassCode: New ECPC / Codeforces C++23 File"
+      },
+      {
+        "command": "glasscode.toggleTheme",
+        "title": "GlassCode: Toggle Obsidian / Porcelain Liquid Glass Theme"
       }
     ],
     "menus": {
@@ -95,12 +123,11 @@
       }
     ],
     "configuration": {
-      "title": "GlassCode C++ Pro",
+      "title": "GlassCode C++ Studio",
       "properties": {
         "glasscode.cpp.compiler": {
           "type": "string",
-          "default": "g++",
-          "description": "C++ compiler binary (g++ or clang++)."
+          "default": "g++"
         },
         "glasscode.cpp.standard": {
           "type": "string",

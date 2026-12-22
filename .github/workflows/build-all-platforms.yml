@@ -10,6 +10,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     name: Windows x64 (VSCodium Pro EXE + Portable ZIP)
@@ -97,8 +100,21 @@ jobs:
           path: windows/ci_logs/
           if-no-files-found: ignore
 
+      - name: Publish Windows Build to GitHub Release (Bypasses 500MB Artifact Quota)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $files = Get-ChildItem release\* -File -ErrorAction SilentlyContinue
+          if ($files) {
+            gh release view latest 2>$null; if ($LASTEXITCODE -ne 0) { gh release create latest --title "GlassCode C++ Studio Latest" --notes "Automated Windows + Android builds" }
+            foreach ($f in $files) { gh release upload latest $f.FullName --clobber }
+          }
+
       - name: Upload Windows EXE & Portable ZIP
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: GlassCode-CPP-Windows-x64
@@ -155,8 +171,22 @@ jobs:
           path: android/ci_logs/
           if-no-files-found: ignore
 
+      - name: Publish Android APK to GitHub Release
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1)
+          if [ -n "$APK" ]; then
+            gh release view latest >/dev/null 2>&1 || gh release create latest --title "GlassCode C++ Studio Latest" --notes "Automated Windows + Android builds"
+            cp "$APK" GlassCode-CPP-Android.apk
+            gh release upload latest GlassCode-CPP-Android.apk --clobber
+          fi
+
       - name: Upload Android APK
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v6
         with:
           name: GlassCode-CPP-Android-APK
