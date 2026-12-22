@@ -200,44 +200,49 @@ object GlassPalette {
     }
 }
 
-class GlassSoraColorScheme(private val theme: GlassThemeSpec) : EditorColorScheme(theme.isDark) {
-    init {
-        applyDefault()
-    }
-
-    override fun applyDefault() {
-        super.applyDefault()
-        setColor(WHOLE_BACKGROUND, theme.editorBg.toArgb())
-        setColor(TEXT_NORMAL, theme.textPrimary.toArgb())
-        setColor(LINE_NUMBER_BACKGROUND, theme.gutterBg.toArgb())
-        setColor(LINE_NUMBER, theme.textMuted.toArgb())
-        setColor(LINE_NUMBER_CURRENT, theme.accent.toArgb())
-        setColor(LINE_DIVIDER, theme.border.toArgb())
-        setColor(CURRENT_LINE, theme.currentLine.toArgb())
-        setColor(SELECTION_INSERT, theme.accent.toArgb())
-        setColor(SELECTION_HANDLE, theme.accent.toArgb())
-        setColor(SELECTED_TEXT_BACKGROUND, theme.selectionBg.toArgb())
-        setColor(MATCHED_TEXT_BACKGROUND, theme.accent.copy(alpha = 0.28f).toArgb())
+/**
+ * Factory function instead of EditorColorScheme subclassing to avoid Java superclass constructor
+ * calling overridden applyDefault() before Kotlin initializes subclass fields.
+ */
+fun createGlassSoraColorScheme(
+    theme: GlassThemeSpec,
+    highlightCurrentLine: Boolean = true
+): EditorColorScheme {
+    return EditorColorScheme(theme.isDark).apply {
+        setColor(EditorColorScheme.WHOLE_BACKGROUND, theme.editorBg.toArgb())
+        setColor(EditorColorScheme.TEXT_NORMAL, theme.textPrimary.toArgb())
+        setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, theme.gutterBg.toArgb())
+        setColor(EditorColorScheme.LINE_NUMBER, theme.textMuted.toArgb())
+        setColor(EditorColorScheme.LINE_NUMBER_CURRENT, theme.accent.toArgb())
+        setColor(EditorColorScheme.LINE_DIVIDER, theme.border.toArgb())
+        setColor(
+            EditorColorScheme.CURRENT_LINE,
+            if (highlightCurrentLine) theme.currentLine.toArgb() else theme.editorBg.toArgb()
+        )
+        setColor(EditorColorScheme.SELECTION_INSERT, theme.accent.toArgb())
+        setColor(EditorColorScheme.SELECTION_HANDLE, theme.accent.toArgb())
+        setColor(EditorColorScheme.SELECTED_TEXT_BACKGROUND, theme.selectionBg.toArgb())
+        setColor(EditorColorScheme.MATCHED_TEXT_BACKGROUND, theme.accent.copy(alpha = 0.28f).toArgb())
 
         // Syntax highlighting tokens
-        setColor(KEYWORD, theme.syntaxKeyword.toArgb())
-        setColor(IDENTIFIER_VAR, theme.syntaxType.toArgb())
-        setColor(IDENTIFIER_NAME, theme.textPrimary.toArgb())
-        setColor(LITERAL, theme.syntaxString.toArgb())
-        setColor(COMMENT, theme.syntaxComment.toArgb())
-        setColor(FUNCTION_NAME, theme.syntaxFunction.toArgb())
-        setColor(ANNOTATION, theme.syntaxPreprocessor.toArgb())
-        setColor(OPERATOR, theme.syntaxOperator.toArgb())
+        setColor(EditorColorScheme.KEYWORD, theme.syntaxKeyword.toArgb())
+        setColor(EditorColorScheme.IDENTIFIER_VAR, theme.syntaxType.toArgb())
+        setColor(EditorColorScheme.IDENTIFIER_NAME, theme.textPrimary.toArgb())
+        setColor(EditorColorScheme.LITERAL, theme.syntaxString.toArgb())
+        setColor(EditorColorScheme.COMMENT, theme.syntaxComment.toArgb())
+        setColor(EditorColorScheme.FUNCTION_NAME, theme.syntaxFunction.toArgb())
+        setColor(EditorColorScheme.ANNOTATION, theme.syntaxPreprocessor.toArgb())
+        setColor(EditorColorScheme.OPERATOR, theme.syntaxOperator.toArgb())
 
         // Auto-completion popup window matching Liquid Glass
-        setColor(COMPLETION_WND_BACKGROUND, theme.drawerBg.toArgb())
-        setColor(COMPLETION_WND_TEXT_PRIMARY, theme.textPrimary.toArgb())
-        setColor(COMPLETION_WND_TEXT_SECONDARY, theme.textMuted.toArgb())
-        setColor(COMPLETION_WND_ITEM_CURRENT, theme.accent.copy(alpha = 0.22f).toArgb())
-        setColor(COMPLETION_WND_CORNER, theme.border.toArgb())
-        setColor(NON_PRINTABLE_CHAR, theme.textMuted.copy(alpha = 0.45f).toArgb())
-        setColor(BLOCK_LINE, theme.border.toArgb())
-        setColor(BLOCK_LINE_CURRENT, theme.accent.copy(alpha = 0.65f).toArgb())
+        setColor(EditorColorScheme.COMPLETION_WND_BACKGROUND, theme.drawerBg.toArgb())
+        setColor(EditorColorScheme.COMPLETION_WND_TEXT_PRIMARY, theme.textPrimary.toArgb())
+        setColor(EditorColorScheme.COMPLETION_WND_TEXT_SECONDARY, theme.textMuted.toArgb())
+        setColor(EditorColorScheme.COMPLETION_WND_ITEM_CURRENT, theme.accent.copy(alpha = 0.22f).toArgb())
+        setColor(EditorColorScheme.COMPLETION_WND_CORNER, theme.border.toArgb())
+        setColor(EditorColorScheme.NON_PRINTABLE_CHAR, theme.textMuted.copy(alpha = 0.45f).toArgb())
+        setColor(EditorColorScheme.BLOCK_LINE, theme.border.toArgb())
+        setColor(EditorColorScheme.BLOCK_LINE_CURRENT, theme.accent.copy(alpha = 0.65f).toArgb())
     }
 }
 

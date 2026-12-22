@@ -61,7 +61,7 @@ import com.zeyadsaber.glasscodecpp.ui.screens.OutputFullScreen
 import com.zeyadsaber.glasscodecpp.ui.screens.SettingsScreen
 import com.zeyadsaber.glasscodecpp.ui.theme.GlassCodeTheme
 import com.zeyadsaber.glasscodecpp.ui.theme.GlassPalette
-import com.zeyadsaber.glasscodecpp.ui.theme.GlassSoraColorScheme
+import com.zeyadsaber.glasscodecpp.ui.theme.createGlassSoraColorScheme
 import com.zeyadsaber.glasscodecpp.ui.theme.GlassThemeSpec
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -908,6 +908,10 @@ fun GlassCodeMobileIde(
                 }
 
                 // 3. Adaptive Main Body: Landscape Side-by-Side Split OR Portrait Vertical Stack
+                val soraColorScheme = remember(theme, settings.highlightCurrentLine) {
+                    createGlassSoraColorScheme(theme, settings.highlightCurrentLine)
+                }
+
                 val editorAndSymbolsPane: @Composable (Modifier) -> Unit = { mod ->
                     Column(modifier = mod) {
                         Box(
@@ -920,11 +924,7 @@ fun GlassCodeMobileIde(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { ctx ->
                                     CodeEditor(ctx).apply {
-                                        colorScheme = GlassSoraColorScheme(theme).apply {
-                                            if (!settings.highlightCurrentLine) {
-                                                setColor(EditorColorScheme.CURRENT_LINE, theme.editorBg.toArgb())
-                                            }
-                                        }
+                                        colorScheme = soraColorScheme
                                         setEditorLanguage(cppLanguage)
                                         typefaceText = resolveTypeface(settings.fontFamily)
                                         typefaceLineNumber = Typeface.MONOSPACE
@@ -965,12 +965,9 @@ fun GlassCodeMobileIde(
                                 },
                                 update = { editor ->
                                     editorRef = editor
-                                    val scheme = GlassSoraColorScheme(theme).apply {
-                                        if (!settings.highlightCurrentLine) {
-                                            setColor(EditorColorScheme.CURRENT_LINE, theme.editorBg.toArgb())
-                                        }
+                                    if (editor.colorScheme !== soraColorScheme) {
+                                        editor.colorScheme = soraColorScheme
                                     }
-                                    editor.colorScheme = scheme
                                     editor.setTextSize(settings.fontSizeSp)
                                     editor.tabWidth = settings.tabSize
                                     editor.isWordwrap = settings.wordWrap
