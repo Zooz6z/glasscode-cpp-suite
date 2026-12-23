@@ -4,6 +4,10 @@ import android.content.Context
 import com.zeyadsaber.glasscodecpp.data.ExecutionMode
 import com.zeyadsaber.glasscodecpp.data.GlassSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -24,8 +28,8 @@ data class CompileResult(
 
 object CppCompilerEngine {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
         .build()
 
     private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
@@ -47,13 +51,11 @@ object CppCompilerEngine {
         val entryCode = files[entryName].orEmpty()
         val headers = files.filterKeys { it != entryName }
 
-        // Split every flag cleanly into individual tokens so g++ never receives "-Wall -Wextra" as 1 option
         val extraList = settings.extraFlags.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val cleanFlags = (listOf("-std=${settings.cppStandard}", settings.optLevel, "-I.", "-Iinclude") + extraList)
             .flatMap { it.trim().split(Regex("\\s+")) }
             .filter { it.isNotBlank() }
 
-        // Direct custom local compiler path takes priority if configured
         if (settings.customCompilerPath.isNotBlank()) {
             val local = TermuxBridge.tryDirectLocalCompile(
                 context = context,
@@ -90,7 +92,7 @@ object CppCompilerEngine {
                         exitCode = -1,
                         stdout = "",
                         stderr = err.message ?: "Termux offline compilation failed",
-                        compilerDiagnostics = "Tip: Run once in Termux:\npkg install clang\necho 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings",
+                        compilerDiagnostics = "Run once in Termux:\npkg install clang -y && mkdir -p ~/.termux && echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings",
                         elapsedMs = 0
                     )
                 }
@@ -106,7 +108,7 @@ object CppCompilerEngine {
                 }
             }
             ExecutionMode.AUTO -> {
-                // 1. Try Termux Offline Background Capture first if installed & enabled
+                // 1. Fast Termux Offline ARM64 check (1.8s handshake, ~1s compile when configured!)
                 if (settings.termuxBackgroundCapture && TermuxBridge.isTermuxInstalled(context)) {
                     val offline = TermuxBridge.runOfflineCapture(
                         context = context,
@@ -120,16 +122,38 @@ object CppCompilerEngine {
                     )
                     if (offline.isSuccess) return@withContext offline.getOrThrow()
                 }
-                // 2. Try Wandbox GCC HEAD
-                runCatching { runWandbox(entryCode, headers, stdinText, cleanFlags) }.getOrElse {
-                    // 3. Try Godbolt GCC 14.2
-                    runCatching { runGodbolt(entryCode, headers, stdinText, cleanFlags) }.getOrElse {
-                        // 4. Seamless 100% Offline Built-in Evaluator fallback
-                        OfflineCppEngine.evaluateSubset(entryCode, stdinText)
-                    }
-                }
+                // 2. Race Godbolt GCC 14.2 & Wandbox GCC HEAD in parallel — fastest response wins!
+                raceCloudCompilers(entryCode, headers, stdinText, cleanFlags)
+                    ?: OfflineCppEngine.evaluateSubset(entryCode, stdinText)
             }
         }
+    }
+
+    private suspend fun raceCloudCompilers(
+        code: String,
+        headers: Map<String, String>,
+        stdinText: String,
+        flags: List<String>
+    ): CompileResult? = coroutineScope {
+        val ch = Channel<Result<CompileResult>>(capacity = 2)
+        val jobGodbolt = launch(Dispatchers.IO) {
+            ch.trySend(runCatching { runGodbolt(code, headers, stdinText, flags) })
+        }
+        val jobWandbox = launch(Dispatchers.IO) {
+            ch.trySend(runCatching { runWandbox(code, headers, stdinText, flags) })
+        }
+
+        var winner: CompileResult? = null
+        repeat(2) {
+            val r = ch.receive()
+            if (r.isSuccess && winner == null) {
+                winner = r.getOrNull()
+                jobGodbolt.cancel()
+                jobWandbox.cancel()
+                return@coroutineScope winner
+            }
+        }
+        winner
     }
 
     private fun runWandbox(

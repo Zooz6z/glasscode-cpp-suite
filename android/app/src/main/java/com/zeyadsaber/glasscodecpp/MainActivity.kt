@@ -411,6 +411,7 @@ fun GlassCodeMobileIde(
     // Main IDE Drawer + Layout
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = drawerState.isOpen,
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = theme.drawerBg,
@@ -968,15 +969,20 @@ fun GlassCodeMobileIde(
                                     if (editor.colorScheme !== soraColorScheme) {
                                         editor.colorScheme = soraColorScheme
                                     }
-                                    editor.setTextSize(settings.fontSizeSp)
-                                    editor.tabWidth = settings.tabSize
-                                    editor.isWordwrap = settings.wordWrap
-                                    editor.isLineNumberEnabled = settings.showLineNumbers
-                                    editor.setPinLineNumber(settings.pinLineNumbers)
-                                    editor.typefaceText = resolveTypeface(settings.fontFamily)
-                                    editor.nonPrintablePaintingFlags = if (settings.showWhitespace) {
+                                    val desiredFlags = if (settings.showWhitespace) {
                                         CodeEditor.FLAG_DRAW_WHITESPACE_LEADING or CodeEditor.FLAG_DRAW_WHITESPACE_INNER
                                     } else 0
+                                    val configSig = "${settings.fontSizeSp}|${settings.tabSize}|${settings.wordWrap}|${settings.showLineNumbers}|${settings.pinLineNumbers}|${settings.fontFamily}|$desiredFlags"
+                                    if (editor.tag != configSig) {
+                                        editor.setTextSize(settings.fontSizeSp)
+                                        editor.tabWidth = settings.tabSize
+                                        editor.isWordwrap = settings.wordWrap
+                                        editor.isLineNumberEnabled = settings.showLineNumbers
+                                        editor.setPinLineNumber(settings.pinLineNumbers)
+                                        editor.typefaceText = resolveTypeface(settings.fontFamily)
+                                        editor.nonPrintablePaintingFlags = desiredFlags
+                                        editor.tag = configSig
+                                    }
                                 }
                             )
 

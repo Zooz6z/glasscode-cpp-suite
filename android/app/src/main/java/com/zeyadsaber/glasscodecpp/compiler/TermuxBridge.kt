@@ -2,7 +2,6 @@ package com.zeyadsaber.glasscodecpp.compiler
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -27,15 +26,20 @@ object TermuxBridge {
     ): File {
         val workspace = File(context.getExternalFilesDir(null), "GlassCodeOffline")
         workspace.mkdirs()
-        // Sync files including nested folders
         files.forEach { (relPath, content) ->
             val target = File(workspace, relPath)
             target.parentFile?.mkdirs()
             target.writeText(content)
         }
         File(workspace, ".glasscode_stdin.txt").writeText(stdinText)
-        listOf(".glasscode_done", ".glasscode_stdout", ".glasscode_stderr", ".glasscode_compile", ".glasscode_exit")
-            .forEach { File(workspace, it).delete() }
+        listOf(
+            ".glasscode_started",
+            ".glasscode_done",
+            ".glasscode_stdout",
+            ".glasscode_stderr",
+            ".glasscode_compile",
+            ".glasscode_exit"
+        ).forEach { File(workspace, it).delete() }
         return workspace
     }
 
@@ -50,8 +54,9 @@ object TermuxBridge {
     }
 
     /**
-     * Runs offline ARM64 clang++ / g++ silently via Termux RUN_COMMAND background service
-     * and captures stdout, stderr, compiler diagnostics, and exit code directly into GlassCode!
+     * Runs offline ARM64 clang++ silently via Termux RUN_COMMAND background service.
+     * Uses a 1.8s fast handshake (.glasscode_started) so it NEVER stalls 20s if
+     * allow-external-apps is not yet enabled in Termux.
      */
     suspend fun runOfflineCapture(
         context: Context,
@@ -74,9 +79,9 @@ object TermuxBridge {
             val stdFlag = if (entry.endsWith(".c")) "" else "-std=$cppStd"
             val cleanExtra = extraFlags.trim()
 
-            // Compile into Termux private tmp (executable permission guaranteed on Android!) then run with stdin
             val script = """
                 cd '${workspace.absolutePath}'
+                touch .glasscode_started
                 BIN="${'$'}TMPDIR/glasscode_bin"
                 rm -f "${'$'}BIN"
                 $compiler $stdFlag $optLevel $cleanExtra -I. -Iinclude '$entry' -o "${'$'}BIN" 2> .glasscode_compile
@@ -101,18 +106,28 @@ object TermuxBridge {
             }
             context.startService(intent)
 
+            // Phase 1: Fast 1.8s handshake check (prevents 20s stall when Termux external-apps isn't enabled)
+            val startedFile = File(workspace, ".glasscode_started")
+            val handshakeDeadline = System.currentTimeMillis() + 1800L
+            while (!startedFile.exists() && System.currentTimeMillis() < handshakeDeadline) {
+                delay(80)
+            }
+            if (!startedFile.exists()) {
+                error(
+                    "Termux did not accept background command. Run once in Termux:\n" +
+                        "pkg install clang -y && mkdir -p ~/.termux && echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings"
+                )
+            }
+
+            // Phase 2: Wait for compilation + execution completion
             val doneFile = File(workspace, ".glasscode_done")
             val deadline = System.currentTimeMillis() + (timeoutSec * 1000L)
             while (!doneFile.exists() && System.currentTimeMillis() < deadline) {
-                delay(120)
+                delay(80)
             }
 
             if (!doneFile.exists()) {
-                error(
-                    "Termux offline capture timed out. Make sure:\n" +
-                        "1) pkg install clang\n" +
-                        "2) echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings"
-                )
+                error("Termux compilation/execution timed out after ${timeoutSec}s")
             }
 
             val exitCode = File(workspace, ".glasscode_exit").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 1
@@ -131,9 +146,6 @@ object TermuxBridge {
         }
     }
 
-    /**
-     * Launches interactive Termux terminal window (ideal for interactive std::cin sessions).
-     */
     fun runInteractiveInTermux(
         context: Context,
         files: Map<String, String>,
@@ -159,9 +171,6 @@ object TermuxBridge {
         "Launched interactive Termux ARM64 terminal for $entry"
     }
 
-    /**
-     * Optional direct local binary compilation if user provided an accessible custom compiler path.
-     */
     suspend fun tryDirectLocalCompile(
         context: Context,
         compilerPath: String,
